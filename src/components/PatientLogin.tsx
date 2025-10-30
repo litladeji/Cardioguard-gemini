@@ -27,13 +27,20 @@ export function PatientLogin({ onLogin, onBackToHome }: PatientLoginProps) {
   const demoCredentials = {
     email: 'patient@demo.com',
     password: 'demo123',
-    name: 'Margaret Johnson'
+    name: 'Evelyn Carter'
   };
 
   const handleHospitalSelected = (hospitalId: string, hospitalName: string) => {
     setSelectedHospitalId(hospitalId);
     setSelectedHospitalName(hospitalName);
     setShowHospitalSelection(false);
+  };
+
+  const handleAutoFillDemo = () => {
+    setEmail(demoCredentials.email);
+    setPassword(demoCredentials.password);
+    setName(demoCredentials.name);
+    setError('');
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -222,16 +229,36 @@ export function PatientLogin({ onLogin, onBackToHome }: PatientLoginProps) {
                   {isLoading ? 'Signing In...' : 'Sign In to Patient Portal'}
                 </Button>
 
+                {/* Quick Demo Access */}
+                <div className="relative">
+                  <div className="absolute inset-0 flex items-center">
+                    <div className="w-full border-t border-gray-300"></div>
+                  </div>
+                  <div className="relative flex justify-center text-sm">
+                    <span className="px-2 bg-white text-gray-500">or</span>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  onClick={handleAutoFillDemo}
+                  className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 h-12 text-base shadow-lg hover:shadow-xl transition-all"
+                  disabled={isLoading}
+                >
+                  <Heart className="w-5 h-5 mr-2" />
+                  Auto-Fill Demo Credentials
+                </Button>
+
                 {/* Demo credentials hint */}
                 <div className="pt-4 border-t">
-                  <p className="text-sm text-center font-semibold text-gray-600 mb-2">
-                    Demo Credentials
+                  <p className="text-xs text-center text-gray-500 mb-2">
+                    Demo patient: Evelyn Carter
                   </p>
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-center">
-                    <p className="text-sm text-gray-700">
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-2.5 text-center">
+                    <p className="text-xs text-gray-700">
                       <span className="font-semibold">Email:</span> patient@demo.com
                     </p>
-                    <p className="text-sm text-gray-700 mt-1">
+                    <p className="text-xs text-gray-700 mt-0.5">
                       <span className="font-semibold">Password:</span> demo123
                     </p>
                   </div>

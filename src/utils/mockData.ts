@@ -672,28 +672,79 @@ const mockMessages: { [patientId: string]: Message[] } = {
   'P001': [
     {
       id: 'MSG001',
-      sender: 'care-team',
-      senderName: 'Dr. Sarah Williams',
-      content: 'Hi Margaret, I reviewed your latest check-in. How are you feeling today?',
-      timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+      sender: 'system',
+      senderName: 'CardioGuard AI Assistant',
+      content: 'Good morning, Margaret! Welcome to your AI-powered care chat. I\'m here 24/7 to help with questions about symptoms, medications, appointments, or just to provide support. How are you feeling today?',
+      timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
       read: true
     },
     {
       id: 'MSG002',
+      sender: 'patient',
+      senderName: 'Margaret Johnson',
+      content: 'I have a question about my medication',
+      timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
+      read: true
+    },
+    {
+      id: 'MSG003',
       sender: 'system',
-      senderName: 'CardioGuard System',
-      content: 'Reminder: Take your medication at 2 PM today.',
-      timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
+      senderName: 'CardioGuard AI Assistant',
+      content: 'That\'s a great question about your medications, Margaret. Your heart medications are crucial for your recovery from Acute Myocardial Infarction. I\'m connecting you with your care team - they have access to your complete medication list and can give you detailed guidance. They\'ll respond within 2 hours.',
+      timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
+      read: true
+    },
+    {
+      id: 'MSG004',
+      sender: 'care-team',
+      senderName: 'Dr. Sarah Williams',
+      content: 'Hi Margaret, I\'m here to help with your medication questions. What specifically would you like to know?',
+      timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
       read: true
     }
   ],
   'P002': [
     {
       id: 'MSG003',
-      sender: 'care-team',
-      senderName: 'Nurse Jennifer Lee',
-      content: 'Great progress, Robert! Keep up the good work with your daily check-ins.',
+      sender: 'system',
+      senderName: 'CardioGuard AI Assistant',
+      content: 'Hello Robert! Great to see you. How can I help you today?',
       timestamp: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+      read: true
+    },
+    {
+      id: 'MSG004',
+      sender: 'patient',
+      senderName: 'Robert Chen',
+      content: 'Can I start exercising again?',
+      timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+      read: true
+    },
+    {
+      id: 'MSG005',
+      sender: 'system',
+      senderName: 'CardioGuard AI Assistant',
+      content: 'Great question about exercise, Robert! Physical activity is important for your recovery from Congestive Heart Failure. Start slowly - even 5-10 minute walks are beneficial. Listen to your body and stop if you feel chest pain, severe shortness of breath, or dizziness. Your care team can provide personalized exercise guidelines. Many patients benefit from cardiac rehab programs.',
+      timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+      read: true
+    },
+    {
+      id: 'MSG006',
+      sender: 'system',
+      senderName: 'CardioGuard AI Assistant',
+      content: 'Have you been referred to a cardiac rehabilitation program?',
+      timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+      read: true
+    }
+  ],
+  // Add initial welcome message for Evelyn Carter (P003) who is the demo patient
+  'P003': [
+    {
+      id: 'MSG007',
+      sender: 'system',
+      senderName: 'CardioGuard AI Assistant',
+      content: 'Welcome to CardioGuard, Patricia! 💙 I\'m your AI-powered health assistant, here to help you 24/7. I can answer questions about your symptoms, medications, lifestyle, and more. Try asking me something like "Can I exercise today?" or "I have a question about my medication." How can I help you today?',
+      timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
       read: true
     }
   ]
@@ -724,26 +775,60 @@ export function sendMockMessage(
 
   mockMessages[patientId].push(newMessage);
 
-  // Simulate care team response after 3-5 seconds for demo purposes
-  setTimeout(() => {
-    const responses = [
-      "Thanks for reaching out! A care team member will respond shortly.",
-      "We've received your message. Someone will get back to you within 2 hours.",
-      "Thank you for the update. We're here if you need anything.",
-      "Got it! We'll review this and follow up with you soon."
-    ];
+  // Use smart AI engine for intelligent responses
+  setTimeout(async () => {
+    // Import the smart chat engine (dynamic import to avoid circular dependency)
+    const { generateSmartResponse } = await import('./smartChatEngine');
+    
+    // Generate intelligent, context-aware response
+    const smartResponse = generateSmartResponse(patientId, content);
     
     const autoResponse: Message = {
       id: `MSG${Date.now() + 1}`,
       sender: 'system',
-      senderName: 'CardioGuard System',
-      content: responses[Math.floor(Math.random() * responses.length)],
+      senderName: 'CardioGuard AI Assistant',
+      content: smartResponse.content,
       timestamp: new Date().toISOString(),
       read: false
     };
     
     mockMessages[patientId].push(autoResponse);
-  }, 3000 + Math.random() * 2000);
+    
+    // If the response includes a follow-up question, send it after a brief delay
+    if (smartResponse.followUpQuestion) {
+      setTimeout(() => {
+        const followUpMessage: Message = {
+          id: `MSG${Date.now() + 2}`,
+          sender: 'system',
+          senderName: 'CardioGuard AI Assistant',
+          content: smartResponse.followUpQuestion,
+          timestamp: new Date().toISOString(),
+          read: false
+        };
+        
+        mockMessages[patientId].push(followUpMessage);
+        
+        // Trigger event for follow-up
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('newMockMessage', { detail: { patientId } }));
+        }
+      }, 1500);
+    }
+    
+    // Log escalation if needed (in production, this would alert the care team)
+    if (smartResponse.shouldEscalate) {
+      console.log(`🚨 CARE TEAM ALERT: ${smartResponse.severity.toUpperCase()} - Patient ${patientId} needs attention`);
+      console.log(`Intent: ${smartResponse.intent}, Message: "${content}"`);
+      
+      // In a real system, this would create a notification for the care team
+      // For demo, we could add a visual indicator in the clinician dashboard
+    }
+    
+    // Trigger custom event to notify UI of new message
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('newMockMessage', { detail: { patientId } }));
+    }
+  }, 800);
 
   return newMessage;
 }

@@ -10,7 +10,8 @@ import {
   User,
   Bot,
   Clock,
-  CheckCircle2
+  CheckCircle2,
+  Sparkles
 } from 'lucide-react';
 import { toast } from 'sonner@2.0.3';
 import { projectId, publicAnonKey } from '../../utils/supabase/info';
@@ -35,13 +36,28 @@ export function PatientMessaging({ patientId, patientName }: PatientMessagingPro
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [sending, setSending] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
   useEffect(() => {
     fetchMessages();
+    
     // Poll for new messages every 30 seconds
     const interval = setInterval(fetchMessages, 30000);
-    return () => clearInterval(interval);
+    
+    // Listen for new mock messages
+    const handleNewMessage = (event: CustomEvent) => {
+      if (event.detail.patientId === patientId) {
+        fetchMessages();
+      }
+    };
+    
+    window.addEventListener('newMockMessage', handleNewMessage as EventListener);
+    
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('newMockMessage', handleNewMessage as EventListener);
+    };
   }, [patientId]);
   
   useEffect(() => {
@@ -86,13 +102,15 @@ export function PatientMessaging({ patientId, patientName }: PatientMessagingPro
       if (config.useMockData) {
         const sentMessage = sendMockMessage(patientId, newMessage, patientName);
         setNewMessage('');
+        // Immediately fetch to show the sent message
         fetchMessages();
         toast.success('Message sent to care team');
         
-        // Refresh messages after a delay to show auto-response
-        setTimeout(() => {
-          fetchMessages();
-        }, 4000);
+        // Show typing indicator
+        setIsTyping(true);
+        // Auto-response will arrive via the event listener (see useEffect)
+        // Hide typing indicator after auto-response arrives (1 second buffer)
+        setTimeout(() => setIsTyping(false), 2000);
       } else {
         const response = await fetch(
           `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/messages/${patientId}`,
@@ -131,10 +149,12 @@ export function PatientMessaging({ patientId, patientName }: PatientMessagingPro
   };
   
   const quickReplies = [
-    "I'm feeling good today",
+    "I'm feeling good today! 😊",
     "I have a question about my medication",
     "I need to schedule an appointment",
-    "I'm experiencing some symptoms"
+    "I'm experiencing some chest discomfort",
+    "I'm feeling anxious about my recovery",
+    "Can I exercise today?"
   ];
   
   const handleQuickReply = (reply: string) => {
@@ -142,13 +162,19 @@ export function PatientMessaging({ patientId, patientName }: PatientMessagingPro
   };
   
   return (
-    <Card className="border-0 shadow-xl bg-white h-[600px] flex flex-col">
-      <CardHeader className="border-b">
+    <Card className="border-0 shadow-xl bg-white flex flex-col h-[calc(100vh-20rem)] min-h-[500px]">
+      <CardHeader className="border-b flex-shrink-0">
         <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-blue-600" />
-            Care Team Messages
-          </CardTitle>
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <div className="relative">
+                <MessageSquare className="w-5 h-5 text-blue-600" />
+                <Sparkles className="w-3 h-3 text-indigo-500 absolute -top-1 -right-1" />
+              </div>
+              AI-Powered Care Team Chat
+            </CardTitle>
+            <p className="text-xs text-gray-500 mt-1">Intelligent responses • 24/7 support • Instant help</p>
+          </div>
           <Button
             onClick={handleCallCareTeam}
             variant="outline"
@@ -161,9 +187,9 @@ export function PatientMessaging({ patientId, patientName }: PatientMessagingPro
         </div>
       </CardHeader>
       
-      <CardContent className="flex-1 flex flex-col p-0">
+      <CardContent className="flex-1 flex flex-col p-0 min-h-0">
         {/* Messages Area */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
           {messages.length === 0 ? (
             <div className="text-center py-12 text-gray-500">
               <MessageSquare className="w-12 h-12 mx-auto mb-3 text-gray-400" />
@@ -181,7 +207,7 @@ export function PatientMessaging({ patientId, patientName }: PatientMessagingPro
                     message.sender === 'patient'
                       ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white'
                       : message.sender === 'system'
-                      ? 'bg-gray-100 text-gray-800'
+                      ? 'bg-gradient-to-r from-blue-50 to-indigo-50 text-gray-800 border border-blue-100'
                       : 'bg-gradient-to-r from-purple-100 to-pink-100 text-purple-900'
                   } rounded-2xl p-4 shadow-md`}
                 >
@@ -190,14 +216,18 @@ export function PatientMessaging({ patientId, patientName }: PatientMessagingPro
                     {message.sender === 'patient' ? (
                       <User className="w-4 h-4" />
                     ) : message.sender === 'system' ? (
-                      <Bot className="w-4 h-4" />
+                      <Bot className="w-4 h-4 text-blue-600" />
                     ) : (
                       <div className="p-1 bg-purple-600 rounded-full">
                         <User className="w-3 h-3 text-white" />
                       </div>
                     )}
                     <span className={`text-xs ${
-                      message.sender === 'patient' ? 'text-blue-100' : 'text-gray-600'
+                      message.sender === 'patient' 
+                        ? 'text-blue-100' 
+                        : message.sender === 'system'
+                        ? 'text-blue-700'
+                        : 'text-gray-600'
                     }`}>
                       {message.senderName}
                     </span>
@@ -221,11 +251,29 @@ export function PatientMessaging({ patientId, patientName }: PatientMessagingPro
               </div>
             ))
           )}
+          
+          {/* Typing Indicator */}
+          {isTyping && (
+            <div className="flex justify-start">
+              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 text-gray-800 rounded-2xl p-4 shadow-md border border-blue-100">
+                <div className="flex items-center gap-2 mb-2">
+                  <Bot className="w-4 h-4 text-blue-600" />
+                  <span className="text-xs text-blue-700">CardioGuard AI Assistant</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <div className="w-2 h-2 bg-blue-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                  <div className="w-2 h-2 bg-blue-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                  <div className="w-2 h-2 bg-blue-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                </div>
+              </div>
+            </div>
+          )}
+          
           <div ref={messagesEndRef} />
         </div>
         
         {/* Quick Replies */}
-        <div className="px-4 py-2 border-t bg-gray-50">
+        <div className="px-4 py-2 border-t bg-gray-50 flex-shrink-0">
           <p className="text-xs text-gray-600 mb-2">Quick replies:</p>
           <div className="flex flex-wrap gap-2">
             {quickReplies.map((reply, idx) => (
@@ -243,7 +291,7 @@ export function PatientMessaging({ patientId, patientName }: PatientMessagingPro
         </div>
         
         {/* Input Area */}
-        <div className="p-4 border-t bg-white">
+        <div className="p-4 border-t bg-white flex-shrink-0">
           <div className="flex gap-2">
             <Input
               placeholder="Type your message..."
@@ -269,7 +317,7 @@ export function PatientMessaging({ patientId, patientName }: PatientMessagingPro
           </div>
           
           <p className="text-xs text-gray-500 mt-2 text-center">
-            Response time: Usually within 2 hours during business hours
+            💡 <strong>AI-Powered:</strong> Get instant, intelligent responses 24/7 • Critical issues are automatically escalated to your care team
           </p>
         </div>
       </CardContent>
