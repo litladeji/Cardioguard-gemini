@@ -18,6 +18,9 @@ import {
 import { projectId, publicAnonKey } from '../../utils/supabase/info';
 import { toast } from 'sonner@2.0.3';
 import { EmergencyHelpButton } from './EmergencyHelpButton';
+import { config } from '../../utils/config';
+import { submitMockDailyCheckIn } from '../../utils/mockData';
+import type { CheckInSubmission } from '../../utils/mockData';
 
 interface DailyCheckInProps {
   patientId: string;
@@ -105,7 +108,7 @@ export function DailyCheckIn({ patientId, onComplete, onBack }: DailyCheckInProp
     setSubmitting(true);
 
     try {
-      const submission = {
+      const submission: CheckInSubmission = {
         patientId,
         responses: Object.entries(responses).map(([id, answer]) => {
           const question = questions.find(q => q.id === id);
@@ -119,23 +122,34 @@ export function DailyCheckIn({ patientId, onComplete, onBack }: DailyCheckInProp
         energyLevel
       };
 
-      const response = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/patient/${patientId}/daily-check-in`,
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${publicAnonKey}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(submission)
-        }
-      );
+      let data;
 
-      if (!response.ok) {
-        throw new Error('Failed to submit check-in');
+      if (config.useMockData) {
+        // Use mock data in demo mode
+        await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate API delay
+        data = submitMockDailyCheckIn(submission);
+        toast.success('Check-in submitted successfully!');
+      } else {
+        // Use real Supabase backend
+        const response = await fetch(
+          `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/patient/${patientId}/daily-check-in`,
+          {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${publicAnonKey}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(submission)
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error('Failed to submit check-in');
+        }
+
+        data = await response.json();
       }
 
-      const data = await response.json();
       setResult(data);
       setStep(step + 1);
     } catch (error) {

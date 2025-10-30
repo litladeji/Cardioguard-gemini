@@ -28,6 +28,8 @@ import {
 } from 'recharts';
 import { projectId, publicAnonKey } from '../utils/supabase/info';
 import { toast } from 'sonner@2.0.3';
+import { config, simulateDelay } from '../utils/config';
+import { getMockAnalytics } from '../utils/mockData';
 
 interface AnalyticsData {
   totalPatients: number;
@@ -57,6 +59,16 @@ export function AnalyticsDashboard() {
 
   const fetchAnalytics = async () => {
     try {
+      // Check if we're in mock mode
+      if (config.useMockData) {
+        await simulateDelay();
+        const mockData = getMockAnalytics();
+        setAnalytics(mockData);
+        setLoading(false);
+        return;
+      }
+
+      // Use real Supabase backend
       const response = await fetch(
         `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/analytics`,
         {

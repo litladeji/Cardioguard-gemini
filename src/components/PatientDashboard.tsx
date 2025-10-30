@@ -24,6 +24,14 @@ import { PatientAvatar } from './PatientAvatar';
 import { Sparkline } from './Sparkline';
 import { EmptyState } from './EmptyState';
 import { AddPatientForm } from './AddPatientForm';
+import { config, simulateDelay } from '../utils/config';
+import { 
+  mockPatients, 
+  mockLoginStatuses, 
+  addMockPatient,
+  type Patient as MockPatient,
+  type PatientLoginStatus as MockPatientLoginStatus
+} from '../utils/mockData';
 
 interface Patient {
   id: string;
@@ -97,6 +105,17 @@ export function PatientDashboard({ onSelectPatient }: PatientDashboardProps) {
 
   const fetchPatients = async () => {
     try {
+      // Use mock data if enabled
+      if (config.useMockData) {
+        await simulateDelay();
+        const sortedPatients = [...mockPatients].sort((a, b) => b.riskScore - a.riskScore);
+        setPatients(sortedPatients);
+        setFilteredPatients(sortedPatients);
+        setLoading(false);
+        return;
+      }
+
+      // Otherwise fetch from Supabase
       const response = await fetch(
         `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/patients`,
         {
@@ -107,14 +126,23 @@ export function PatientDashboard({ onSelectPatient }: PatientDashboardProps) {
       );
 
       if (!response.ok) {
-        throw new Error('Failed to fetch patients');
+        throw new Error(`Failed to fetch patients: ${response.status} ${response.statusText}`);
       }
 
       const data = await response.json();
-      setPatients(data.patients);
-      setFilteredPatients(data.patients);
+      
+      // Handle case where backend returns empty array with error
+      if (data.error) {
+        console.warn('Backend warning:', data.error, data.details);
+      }
+      
+      setPatients(data.patients || []);
+      setFilteredPatients(data.patients || []);
     } catch (error) {
       console.error('Error fetching patients:', error);
+      // Set empty arrays to prevent UI crash
+      setPatients([]);
+      setFilteredPatients([]);
     } finally {
       setLoading(false);
     }
@@ -122,6 +150,22 @@ export function PatientDashboard({ onSelectPatient }: PatientDashboardProps) {
 
   const fetchLoginStatuses = async () => {
     try {
+      // Use mock data if enabled
+      if (config.useMockData) {
+        await simulateDelay();
+        const statusMap: Record<string, PatientLoginStatus> = {};
+        mockLoginStatuses.forEach((status) => {
+          statusMap[status.patientId] = {
+            patientId: status.patientId,
+            loginStatus: status.isOnline ? 'logged_in' : 'not_logged_in',
+            lastLogin: status.lastLoginTime
+          };
+        });
+        setLoginStatuses(statusMap);
+        return;
+      }
+
+      // Otherwise fetch from Supabase
       const response = await fetch(
         `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/patients/login-status`,
         {
@@ -235,7 +279,14 @@ export function PatientDashboard({ onSelectPatient }: PatientDashboardProps) {
               <div className="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl shadow-lg">
                 <Heart className="w-6 h-6 text-white" />
               </div>
-              <h1 className="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 bg-clip-text text-transparent">Post-Discharge Care Management</h1>
+              <div className="flex items-center gap-3">
+                <h1 className="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 bg-clip-text text-transparent">Post-Discharge Care Management</h1>
+                {config.useMockData && (
+                  <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-300">
+                    Demo Mode
+                  </Badge>
+                )}
+              </div>
             </div>
             <Button
               onClick={() => setShowAddPatient(true)}

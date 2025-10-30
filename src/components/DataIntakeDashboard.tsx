@@ -31,6 +31,8 @@ import {
 import { toast } from 'sonner@2.0.3';
 import { projectId, publicAnonKey } from '../utils/supabase/info';
 import { DataIntakeInfo } from './DataIntakeInfo';
+import { config, simulateDelay } from '../utils/config';
+import { mockPatients, mockSmsMessages } from '../utils/mockData';
 
 interface EhrConfig {
   connected: boolean;
@@ -81,6 +83,45 @@ export function DataIntakeDashboard() {
 
   const fetchData = async () => {
     try {
+      // Use mock data if enabled
+      if (config.useMockData) {
+        await simulateDelay();
+        
+        // Set mock metrics
+        const pendingCount = mockPatients.filter(p => p.dailyCheckInStatus === 'pending').length;
+        setMetrics({
+          totalPatients: mockPatients.length,
+          dataCompleteness: '87%',
+          ehrImportCount: 15,
+          smsEngagementRate: '78%',
+          lastEhrSync: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+          lastSms: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+          recentActivity: {
+            ehrImports: [],
+            smsMessages: []
+          }
+        });
+        
+        setEhrConfig({
+          connected: true,
+          system: 'Epic FHIR R4',
+          lastSync: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+          status: 'active'
+        });
+        
+        setSmsMetrics({
+          totalSent: 124,
+          deliveryRate: '96%',
+          responseRate: '78%',
+          lastSent: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+          recentMessages: mockSmsMessages
+        });
+        
+        setLoading(false);
+        return;
+      }
+
+      // Otherwise fetch from Supabase
       // Fetch data intake metrics
       const metricsRes = await fetch(
         `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/data-intake/metrics`,
@@ -138,6 +179,20 @@ export function DataIntakeDashboard() {
     try {
       const patientIdArray = ehrPatientIds.split(',').map(id => id.trim()).filter(id => id);
       
+      // Use mock data if enabled
+      if (config.useMockData) {
+        await simulateDelay();
+        
+        toast.success(`Successfully imported ${patientIdArray.length} patient records from Epic FHIR R4 (Demo Mode)`, {
+          description: 'Data simulated for demonstration'
+        });
+        setEhrPatientIds('');
+        fetchData();
+        setImporting(false);
+        return;
+      }
+
+      // Otherwise use Supabase
       const response = await fetch(
         `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/ehr/import`,
         {
@@ -170,6 +225,22 @@ export function DataIntakeDashboard() {
   const handleSendBulkSms = async () => {
     setSendingSms(true);
     try {
+      // Use mock data if enabled
+      if (config.useMockData) {
+        await simulateDelay();
+        
+        const pendingPatients = mockPatients.filter(p => p.dailyCheckInStatus === 'pending');
+        const sentCount = pendingPatients.length;
+        
+        toast.success(`SMS reminders sent to ${sentCount} patients (Demo Mode)`, {
+          description: 'Messages simulated - not actually sent'
+        });
+        setSmsMessage('');
+        fetchData();
+        return;
+      }
+
+      // Otherwise use Supabase
       // Get all patients who haven't completed check-in
       const patientsRes = await fetch(
         `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/patients`,
@@ -920,7 +991,7 @@ export function DataIntakeDashboard() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {smsMetrics && smsMetrics.recentMessages.length > 0 ? (
+                  {smsMetrics && smsMetrics.recentMessages && smsMetrics.recentMessages.length > 0 ? (
                     smsMetrics.recentMessages.slice(0, 10).map((msg: any, idx: number) => (
                       <div key={idx} className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-200">
                         <div className="flex items-start justify-between mb-2">

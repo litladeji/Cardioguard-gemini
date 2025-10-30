@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { projectId, publicAnonKey } from '../../utils/supabase/info';
 import { EmergencyHelpButton } from './EmergencyHelpButton';
+import { config, simulateDelay } from '../../utils/config';
+import { getMockPatientDashboard } from '../../utils/mockData';
 
 interface PatientHomeProps {
   patientId: string;
@@ -31,21 +33,37 @@ export function PatientHome({ patientId, patientName, onStartCheckIn }: PatientH
 
   const fetchDashboard = async () => {
     try {
-      const response = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/patient-dashboard/${patientId}`,
-        {
-          headers: {
-            'Authorization': `Bearer ${publicAnonKey}`
-          }
+      // Check if we're in mock mode
+      if (config.useMockData) {
+        // Simulate network delay
+        await simulateDelay();
+        
+        // Get mock dashboard data
+        const mockData = getMockPatientDashboard(patientId);
+        
+        if (!mockData) {
+          throw new Error('Patient not found in mock data');
         }
-      );
+        
+        setDashboardData(mockData);
+      } else {
+        // Use real Supabase backend
+        const response = await fetch(
+          `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/patient-dashboard/${patientId}`,
+          {
+            headers: {
+              'Authorization': `Bearer ${publicAnonKey}`
+            }
+          }
+        );
 
-      if (!response.ok) {
-        throw new Error('Failed to fetch dashboard');
+        if (!response.ok) {
+          throw new Error('Failed to fetch dashboard');
+        }
+
+        const data = await response.json();
+        setDashboardData(data);
       }
-
-      const data = await response.json();
-      setDashboardData(data);
     } catch (error) {
       console.error('Error fetching dashboard:', error);
     } finally {

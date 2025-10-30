@@ -10,6 +10,8 @@ import { Badge } from './ui/badge';
 import { UserPlus, X, Mail, Phone, Loader2, CheckCircle2, Copy } from 'lucide-react';
 import { projectId, publicAnonKey } from '../utils/supabase/info';
 import { toast } from 'sonner@2.0.3';
+import { config, simulateDelay } from '../utils/config';
+import { addMockPatient, type Patient } from '../utils/mockData';
 
 interface AddPatientFormProps {
   onPatientAdded: () => void;
@@ -75,6 +77,51 @@ export function AddPatientForm({ onPatientAdded, onCancel }: AddPatientFormProps
     }
 
     try {
+      // Use mock data mode
+      if (config.useMockData) {
+        await simulateDelay();
+        
+        // Generate mock patient ID
+        const patientId = `P${String(Date.now()).slice(-3)}`;
+        const password = `CardioGuard${Math.random().toString(36).slice(-6)}`;
+        
+        // Create mock patient
+        const newPatient: Patient = {
+          id: patientId,
+          name: formData.name,
+          age: parseInt(formData.age),
+          diagnosis: formData.diagnosis,
+          dischargeDate: new Date().toISOString(),
+          riskScore: Math.floor(Math.random() * 40) + 30, // Random score between 30-70
+          riskLevel: 'medium',
+          riskFactors: formData.riskFactors,
+          contactInfo: {
+            phone: formData.phone,
+            email: formData.email
+          },
+          vitalSigns: formData.bloodPressure && formData.heartRate && formData.weight ? {
+            bloodPressure: formData.bloodPressure,
+            heartRate: parseInt(formData.heartRate),
+            weight: parseInt(formData.weight)
+          } : undefined,
+          onboarded: false,
+          dailyCheckInStatus: 'pending'
+        };
+        
+        // Add to mock data
+        addMockPatient(newPatient);
+        
+        setCreatedCredentials({
+          email: formData.email,
+          password: password,
+          patientId: patientId
+        });
+
+        toast.success('Patient profile created successfully! (Demo Mode)');
+        return;
+      }
+
+      // Otherwise use Supabase
       const response = await fetch(
         `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/patients/create`,
         {

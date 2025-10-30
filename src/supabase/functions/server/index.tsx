@@ -299,107 +299,116 @@ function generateHealthTip(patient: Patient): string {
 
 // Initialize with sample data
 async function initializeSampleData() {
-  const existingPatients = await kv.get('patients');
-  if (!existingPatients) {
-    const samplePatients: Patient[] = [
-      {
-        id: 'P001',
-        name: 'Margaret Johnson',
-        age: 72,
-        diagnosis: 'Acute Myocardial Infarction',
-        dischargeDate: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-        riskScore: 0,
-        riskLevel: 'low',
-        riskFactors: ['Diabetes', 'Hypertension', 'Previous MI'],
-        contactInfo: { phone: '555-0101', email: 'mjohnson@email.com' },
-        vitalSigns: { bloodPressure: '145/92', heartRate: 88, weight: 165 },
-        recoveryStreak: 0,
-        dailyCheckInStatus: 'pending',
-        onboarded: true,
-        nextAppointment: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
-      },
-      {
-        id: 'P002',
-        name: 'Robert Chen',
-        age: 65,
-        diagnosis: 'Congestive Heart Failure',
-        dischargeDate: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-        riskScore: 0,
-        riskLevel: 'low',
-        riskFactors: ['Hypertension', 'Sleep Apnea'],
-        contactInfo: { phone: '555-0102', email: 'rchen@email.com' },
-        lastCheckIn: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-        vitalSigns: { bloodPressure: '132/85', heartRate: 76, weight: 180 },
-        recoveryStreak: 3,
-        dailyCheckInStatus: 'completed',
-        aiAlertLevel: 'green',
-        onboarded: true,
-        nextAppointment: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString()
-      },
-      {
-        id: 'P003',
-        name: 'Patricia Williams',
-        age: 58,
-        diagnosis: 'Atrial Fibrillation',
-        dischargeDate: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
-        riskScore: 0,
-        riskLevel: 'low',
-        riskFactors: ['Obesity'],
-        contactInfo: { phone: '555-0103', email: 'pwilliams@email.com' },
-        lastCheckIn: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-        vitalSigns: { bloodPressure: '128/80', heartRate: 72, weight: 195 }
-      },
-      {
-        id: 'P004',
-        name: 'James Anderson',
-        age: 79,
-        diagnosis: 'Acute Myocardial Infarction',
-        dischargeDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-        riskScore: 0,
-        riskLevel: 'low',
-        riskFactors: ['Diabetes', 'Hypertension', 'COPD', 'Previous MI'],
-        contactInfo: { phone: '555-0104', email: 'janderson@email.com' }
-      },
-      {
-        id: 'P005',
-        name: 'Linda Martinez',
-        age: 68,
-        diagnosis: 'Heart Valve Replacement',
-        dischargeDate: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString(),
-        riskScore: 0,
-        riskLevel: 'low',
-        riskFactors: ['Hypertension'],
-        contactInfo: { phone: '555-0105', email: 'lmartinez@email.com' },
-        lastCheckIn: new Date().toISOString(),
-        vitalSigns: { bloodPressure: '118/75', heartRate: 68, weight: 155 }
-      },
-      {
-        id: 'P006',
-        name: 'David Thompson',
-        age: 55,
-        diagnosis: 'Congestive Heart Failure',
-        dischargeDate: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString(),
-        riskScore: 0,
-        riskLevel: 'low',
-        riskFactors: ['Diabetes', 'Obesity', 'Smoking History'],
-        contactInfo: { phone: '555-0106', email: 'dthompson@email.com' },
-        vitalSigns: { bloodPressure: '138/88', heartRate: 84, weight: 220 }
-      }
-    ];
-    
-    // Calculate risk scores for sample patients
-    samplePatients.forEach(patient => {
-      patient.riskScore = calculateRiskScore(patient);
-      patient.riskLevel = getRiskLevel(patient.riskScore);
-    });
-    
-    await kv.set('patients', samplePatients);
-    console.log('Sample patient data initialized');
+  try {
+    const existingPatients = await kv.get('patients');
+    if (!existingPatients || existingPatients.length === 0) {
+      console.log('Initializing sample patient data...');
+      const samplePatients: Patient[] = [
+        {
+          id: 'P001',
+          name: 'Margaret Johnson',
+          age: 72,
+          diagnosis: 'Acute Myocardial Infarction',
+          dischargeDate: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+          riskScore: 0,
+          riskLevel: 'low',
+          riskFactors: ['Diabetes', 'Hypertension', 'Previous MI'],
+          contactInfo: { phone: '555-0101', email: 'mjohnson@email.com' },
+          vitalSigns: { bloodPressure: '145/92', heartRate: 88, weight: 165 },
+          recoveryStreak: 0,
+          dailyCheckInStatus: 'pending',
+          onboarded: true,
+          nextAppointment: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+        },
+        {
+          id: 'P002',
+          name: 'Robert Chen',
+          age: 65,
+          diagnosis: 'Congestive Heart Failure',
+          dischargeDate: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+          riskScore: 0,
+          riskLevel: 'low',
+          riskFactors: ['Hypertension', 'Sleep Apnea'],
+          contactInfo: { phone: '555-0102', email: 'rchen@email.com' },
+          lastCheckIn: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
+          vitalSigns: { bloodPressure: '132/85', heartRate: 76, weight: 180 },
+          recoveryStreak: 3,
+          dailyCheckInStatus: 'completed',
+          aiAlertLevel: 'green',
+          onboarded: true,
+          nextAppointment: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString()
+        },
+        {
+          id: 'P003',
+          name: 'Patricia Williams',
+          age: 58,
+          diagnosis: 'Atrial Fibrillation',
+          dischargeDate: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
+          riskScore: 0,
+          riskLevel: 'low',
+          riskFactors: ['Obesity'],
+          contactInfo: { phone: '555-0103', email: 'pwilliams@email.com' },
+          lastCheckIn: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          vitalSigns: { bloodPressure: '128/80', heartRate: 72, weight: 195 }
+        },
+        {
+          id: 'P004',
+          name: 'James Anderson',
+          age: 79,
+          diagnosis: 'Acute Myocardial Infarction',
+          dischargeDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          riskScore: 0,
+          riskLevel: 'low',
+          riskFactors: ['Diabetes', 'Hypertension', 'COPD', 'Previous MI'],
+          contactInfo: { phone: '555-0104', email: 'janderson@email.com' }
+        },
+        {
+          id: 'P005',
+          name: 'Linda Martinez',
+          age: 68,
+          diagnosis: 'Heart Valve Replacement',
+          dischargeDate: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString(),
+          riskScore: 0,
+          riskLevel: 'low',
+          riskFactors: ['Hypertension'],
+          contactInfo: { phone: '555-0105', email: 'lmartinez@email.com' },
+          lastCheckIn: new Date().toISOString(),
+          vitalSigns: { bloodPressure: '118/75', heartRate: 68, weight: 155 }
+        },
+        {
+          id: 'P006',
+          name: 'David Thompson',
+          age: 55,
+          diagnosis: 'Congestive Heart Failure',
+          dischargeDate: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString(),
+          riskScore: 0,
+          riskLevel: 'low',
+          riskFactors: ['Diabetes', 'Obesity', 'Smoking History'],
+          contactInfo: { phone: '555-0106', email: 'dthompson@email.com' },
+          vitalSigns: { bloodPressure: '138/88', heartRate: 84, weight: 220 }
+        }
+      ];
+      
+      // Calculate risk scores for sample patients
+      samplePatients.forEach(patient => {
+        patient.riskScore = calculateRiskScore(patient);
+        patient.riskLevel = getRiskLevel(patient.riskScore);
+      });
+      
+      await kv.set('patients', samplePatients);
+      console.log('✅ Sample patient data initialized successfully:', samplePatients.length, 'patients');
+    } else {
+      console.log('✅ Patient data already exists:', existingPatients.length, 'patients');
+    }
+  } catch (error) {
+    console.error('❌ Error initializing sample data:', error);
   }
 }
 
-// Initialize on startup
-initializeSampleData();
+// Initialize on startup with better error handling
+initializeSampleData().catch(err => {
+  console.error('❌ Failed to initialize sample data:', err);
+});
 
 // Health check endpoint
 app.get("/make-server-c21253d3/health", (c) => {
@@ -409,7 +418,14 @@ app.get("/make-server-c21253d3/health", (c) => {
 // Get all patients with risk scores (sorted by risk)
 app.get("/make-server-c21253d3/patients", async (c) => {
   try {
-    const patients = await kv.get('patients') || [];
+    let patients = await kv.get('patients');
+    
+    // If no patients exist, try to initialize
+    if (!patients || patients.length === 0) {
+      console.log('No patients found, initializing...');
+      await initializeSampleData();
+      patients = await kv.get('patients') || [];
+    }
     
     // Recalculate risk scores for all patients
     const updatedPatients = patients.map((patient: Patient) => {
@@ -429,8 +445,14 @@ app.get("/make-server-c21253d3/patients", async (c) => {
     
     return c.json({ patients: updatedPatients });
   } catch (error) {
-    console.log('Error fetching patients:', error);
-    return c.json({ error: 'Failed to fetch patients', details: String(error) }, 500);
+    console.error('❌ Error fetching patients:', error);
+    // Return empty array instead of error to prevent app crash
+    return c.json({ 
+      patients: [], 
+      error: 'Failed to fetch patients', 
+      details: String(error),
+      message: 'Please check Supabase connection and try again'
+    }, 200);
   }
 });
 

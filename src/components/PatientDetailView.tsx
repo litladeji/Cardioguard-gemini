@@ -36,6 +36,13 @@ import { toast } from 'sonner@2.0.3';
 import { CircularProgress } from './CircularProgress';
 import { PatientAvatar } from './PatientAvatar';
 import { Sparkline } from './Sparkline';
+import { config, simulateDelay } from '../utils/config';
+import { 
+  getMockPatientById, 
+  getMockRecommendationsForPatient,
+  generateMockActivityLog,
+  updateMockPatient
+} from '../utils/mockData';
 
 interface Patient {
   id: string;
@@ -103,6 +110,55 @@ export function PatientDetailView({ patientId, onBack }: PatientDetailViewProps)
 
   const fetchPatientDetails = async () => {
     try {
+      // Use mock data if enabled
+      if (config.useMockData) {
+        await simulateDelay();
+        
+        const mockPatient = getMockPatientById(patientId);
+        if (!mockPatient) {
+          throw new Error('Patient not found');
+        }
+        
+        setPatient(mockPatient);
+        
+        // Get mock recommendations
+        const mockRecommendations = getMockRecommendationsForPatient(patientId);
+        setRecommendations(mockRecommendations.map(r => ({
+          action: r.title,
+          rationale: r.description,
+          priority: r.priority === 'critical' ? 'high' : r.priority,
+          category: r.type
+        })));
+        
+        // Generate mock check-ins
+        const mockCheckIns: CheckIn[] = [
+          {
+            date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
+            symptoms: ['Mild fatigue'],
+            vitalSigns: {
+              bloodPressure: mockPatient.vitalSigns?.bloodPressure || '120/80',
+              heartRate: mockPatient.vitalSigns?.heartRate || 72,
+              weight: mockPatient.vitalSigns?.weight || 170
+            },
+            notes: 'Feeling better today'
+          },
+          {
+            date: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+            symptoms: mockPatient.patientReportedSymptoms || [],
+            vitalSigns: {
+              bloodPressure: mockPatient.vitalSigns?.bloodPressure || '120/80',
+              heartRate: mockPatient.vitalSigns?.heartRate || 72,
+              weight: mockPatient.vitalSigns?.weight || 170
+            },
+            notes: 'Daily check-in completed'
+          }
+        ];
+        setCheckIns(mockCheckIns);
+        setLoading(false);
+        return;
+      }
+
+      // Otherwise fetch from Supabase
       const response = await fetch(
         `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/patients/${patientId}`,
         {
@@ -142,6 +198,43 @@ export function PatientDetailView({ patientId, onBack }: PatientDetailViewProps)
         notes
       };
 
+      // Use mock data if enabled
+      if (config.useMockData) {
+        await simulateDelay();
+        
+        // Add new check-in to the beginning of the list
+        const newCheckIn: CheckIn = {
+          date: new Date().toISOString(),
+          symptoms: checkInData.symptoms,
+          vitalSigns: checkInData.vitalSigns,
+          notes: checkInData.notes
+        };
+        
+        setCheckIns([newCheckIn, ...checkIns]);
+        
+        // Update patient vitals
+        updateMockPatient(patientId, {
+          vitalSigns: checkInData.vitalSigns,
+          lastCheckIn: new Date().toISOString(),
+          dailyCheckInStatus: 'completed'
+        });
+        
+        toast.success('Check-in recorded successfully (Demo Mode)');
+        setShowCheckInForm(false);
+        
+        // Reset form
+        setBloodPressure('');
+        setHeartRate('');
+        setWeight('');
+        setSymptoms('');
+        setNotes('');
+        
+        // Refresh data
+        fetchPatientDetails();
+        return;
+      }
+
+      // Otherwise use Supabase
       const response = await fetch(
         `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/patients/${patientId}/check-in`,
         {
@@ -180,6 +273,22 @@ export function PatientDetailView({ patientId, onBack }: PatientDetailViewProps)
     setDeleting(true);
     
     try {
+      // Use mock data if enabled
+      if (config.useMockData) {
+        await simulateDelay();
+        
+        // In mock mode, we can't actually delete from the array since it's imported
+        // But we can show success and navigate back
+        toast.success(`Patient deleted successfully (Demo Mode)`, {
+          description: 'Note: Mock data will reset on page refresh'
+        });
+        
+        // Go back to dashboard
+        onBack();
+        return;
+      }
+
+      // Otherwise use Supabase
       const response = await fetch(
         `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/patients/${patientId}`,
         {

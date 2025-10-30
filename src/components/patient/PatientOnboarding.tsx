@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { projectId, publicAnonKey } from '../../utils/supabase/info';
 import { toast } from 'sonner@2.0.3';
+import { config, simulateDelay } from '../../utils/config';
+import { updateMockPatient } from '../../utils/mockData';
 
 interface PatientOnboardingProps {
   patientId: string;
@@ -32,24 +34,36 @@ export function PatientOnboarding({ patientId, patientName, onComplete }: Patien
     setSubmitting(true);
 
     try {
-      const response = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/patient/${patientId}/onboard`,
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${publicAnonKey}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ consentGiven: true })
+      if (config.useMockData) {
+        // Mock mode - simulate onboarding
+        await simulateDelay();
+        
+        // Update mock patient data to mark as onboarded
+        updateMockPatient(patientId, { onboarded: true });
+        
+        toast.success('Welcome to CardioGuard AI!');
+        onComplete();
+      } else {
+        // Real mode - call Supabase backend
+        const response = await fetch(
+          `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/patient/${patientId}/onboard`,
+          {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${publicAnonKey}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ consentGiven: true })
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error('Failed to complete onboarding');
         }
-      );
 
-      if (!response.ok) {
-        throw new Error('Failed to complete onboarding');
+        toast.success('Welcome to CardioGuard AI!');
+        onComplete();
       }
-
-      toast.success('Welcome to CardioGuard AI!');
-      onComplete();
     } catch (error) {
       console.error('Error completing onboarding:', error);
       toast.error('Failed to complete onboarding. Please try again.');

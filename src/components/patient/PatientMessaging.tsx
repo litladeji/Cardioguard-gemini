@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner@2.0.3';
 import { projectId, publicAnonKey } from '../../utils/supabase/info';
+import { config } from '../../utils/config';
+import { getMockMessages, sendMockMessage } from '../../utils/mockData';
 
 interface Message {
   id: string;
@@ -52,6 +54,13 @@ export function PatientMessaging({ patientId, patientName }: PatientMessagingPro
   
   const fetchMessages = async () => {
     try {
+      // Use mock data in demo mode
+      if (config.useMockData) {
+        const mockMessages = getMockMessages(patientId);
+        setMessages(mockMessages);
+        return;
+      }
+
       const response = await fetch(
         `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/messages/${patientId}`,
         {
@@ -73,28 +82,41 @@ export function PatientMessaging({ patientId, patientName }: PatientMessagingPro
     
     setSending(true);
     try {
-      const response = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/messages/${patientId}`,
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${publicAnonKey}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            content: newMessage,
-            sender: 'patient',
-            senderName: patientName
-          })
-        }
-      );
-      
-      if (response.ok) {
+      // Use mock data in demo mode
+      if (config.useMockData) {
+        const sentMessage = sendMockMessage(patientId, newMessage, patientName);
         setNewMessage('');
         fetchMessages();
         toast.success('Message sent to care team');
+        
+        // Refresh messages after a delay to show auto-response
+        setTimeout(() => {
+          fetchMessages();
+        }, 4000);
       } else {
-        throw new Error('Failed to send message');
+        const response = await fetch(
+          `https://${projectId}.supabase.co/functions/v1/make-server-c21253d3/messages/${patientId}`,
+          {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${publicAnonKey}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              content: newMessage,
+              sender: 'patient',
+              senderName: patientName
+            })
+          }
+        );
+        
+        if (response.ok) {
+          setNewMessage('');
+          fetchMessages();
+          toast.success('Message sent to care team');
+        } else {
+          throw new Error('Failed to send message');
+        }
       }
     } catch (error) {
       console.error('Error sending message:', error);
